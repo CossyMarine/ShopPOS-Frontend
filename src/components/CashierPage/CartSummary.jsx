@@ -9,6 +9,7 @@ export default function CartSummary({
     checkingOut,
     cartEmpty,
     onCheckout,
+    onHold,
 }) {
     return (
         <div className="pt-1 space-y-2.5">
@@ -34,6 +35,10 @@ export default function CartSummary({
             <button onClick={onCheckout} disabled={checkingOut || cartEmpty}
                 className="w-full py-3 bg-brand-orange hover:bg-brand-orange-hover text-white rounded-xl text-sm font-extrabold disabled:opacity-50">
                 {checkingOut ? 'Starting…' : 'Purchase / Checkout'}
+            </button>
+            <button onClick={onHold} disabled={checkingOut || cartEmpty}
+                className="w-full py-2.5 bg-white border-2 border-gray-300 hover:bg-gray-100 text-gray-700 rounded-xl text-sm font-extrabold disabled:opacity-50">
+                Hold sale (1 hour)
             </button>
         </div>
     );
