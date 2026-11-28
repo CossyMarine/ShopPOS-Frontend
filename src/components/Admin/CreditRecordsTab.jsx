@@ -1,9 +1,11 @@
+// src/components/Admin/CreditRecordsTab.jsx
 import { useState, useEffect, useCallback } from 'react';
 import { createSocket } from '../../lib/socket';
 import { Search, Eye, HandCoins, X, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
 import { toast } from 'react-toastify';
 import API from '../../api/axios';
 import PaymentDetailsModal from './PaymentDetailsModal';
+import CreditCustomersView from './CreditCustomersView';
 
 
 const STATUS_STYLE = {
@@ -17,7 +19,10 @@ const fmt = (n) => `KES ${Number(n || 0).toLocaleString('en-KE', { minimumFracti
 const isOverdue = (c) =>
     ['open', 'partial'].includes(c.status) && c.dueDate && new Date(c.dueDate) < new Date();
 
-export default function CreditRecordsTab({ onChanged }) {
+/* ============================================================
+   Bills view: your original flat list of credit bills
+   ============================================================ */
+function CreditBillsView({ onChanged }) {
     const [summary, setSummary] = useState({});
     const [rows, setRows] = useState([]);
     const [page, setPage] = useState(1);
@@ -283,4 +288,37 @@ export default function CreditRecordsTab({ onChanged }) {
             <PaymentDetailsModal open={!!viewing} onClose={() => setViewing(null)} receipt={viewing} />
         </div>
     );
-                        }
+}
+
+/* ============================================================
+   Tab entry point: Customers | Bills toggle
+   ============================================================ */
+export default function CreditRecordsTab({ onChanged }) {
+    const [view, setView] = useState('customers');
+
+    const toggle = (id, label) => (
+        <button
+            onClick={() => setView(id)}
+            className={`px-4 py-2 rounded-lg text-sm font-bold transition-all ${
+                view === id
+                    ? 'bg-gray-900 text-white'
+                    : 'bg-white border border-gray-200 text-gray-600 hover:text-orange-500'
+            }`}
+        >
+            {label}
+        </button>
+    );
+
+    return (
+        <div className="space-y-5">
+            <div className="flex gap-2">
+                {toggle('customers', 'Customers')}
+                {toggle('bills', 'Bills')}
+            </div>
+
+            {view === 'customers'
+                ? <CreditCustomersView onChanged={onChanged} />
+                : <CreditBillsView onChanged={onChanged} />}
+        </div>
+    );
+                }
