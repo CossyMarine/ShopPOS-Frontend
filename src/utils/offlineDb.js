@@ -1,12 +1,10 @@
 // utils/offlineDb.js
-// Thin promise-based wrapper around IndexedDB — no dependency needed, the
-// browser API is just verbose to use directly. Two stores:
-//   - "saleQueue"     queued offline sales, waiting to sync. Keyed by
-//                     clientSaleId so re-queuing the same sale is impossible.
-//   - "productCache"  last-known product catalog, so the cashier can still
-//                     see prices/stock and build a cart with zero connection.
+// Thin promise-based wrapper around IndexedDB — no dependency needed. Stores:
+//   - "saleQueue"    queued offline sales, keyed by clientSaleId
+//   - "productCache" last-known product catalog
+//   - "meta"         small key/value cache (e.g. whether credit is allowed)
 const DB_NAME = 'shoppos-offline';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function openDb() {
     return new Promise((resolve, reject) => {
@@ -18,6 +16,9 @@ function openDb() {
             }
             if (!db.objectStoreNames.contains('productCache')) {
                 db.createObjectStore('productCache', { keyPath: '_id' });
+            }
+            if (!db.objectStoreNames.contains('meta')) {
+                db.createObjectStore('meta', { keyPath: 'key' });
             }
         };
         req.onsuccess = () => resolve(req.result);
@@ -64,4 +65,16 @@ export const cacheProducts = async (products) => {
 export const getCachedProducts = async () => {
     const store = await getStore('productCache', 'readonly');
     return reqToPromise(store.getAll());
+};
+
+// ---- Meta (small values we need while offline) ----
+export const setMeta = async (key, value) => {
+    const store = await getStore('meta', 'readwrite');
+    return reqToPromise(store.put({ key, value }));
+};
+
+export const getMeta = async (key) => {
+    const store = await getStore('meta', 'readonly');
+    const row = await reqToPromise(store.get(key));
+    return row ? row.value : undefined;
 };
