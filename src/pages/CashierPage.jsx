@@ -82,6 +82,15 @@ export default function CashierPage() {
         }
     };
 
+    // Hold from inside the payment popup: save the draft FIRST (if storage fails the
+    // payment screen stays open and nothing is lost), then release the unpaid bill's stock.
+    const handleHoldFromPayment = async () => {
+        if (!heldSales.hold(cart)) return;
+        await handleCancelCheckout(true);   // restocks, closes the popup, refreshes counts
+        clearCart();
+        toast.success('Sale held for 1 hour');
+    };
+
     const handleResumeHeld = (id) => {
         const hadItems = cart.length > 0;
         const draft = heldSales.resume(id, cart);   // items already on the till are auto-held, never lost
@@ -167,7 +176,12 @@ export default function CashierPage() {
             </div>
 
             {showPayment && receipt && (
-                <PaymentModal receipt={receipt} onClose={handleCancelCheckout} onComplete={handlePaymentComplete} />
+                <PaymentModal
+                    receipt={receipt}
+                    onClose={handleCancelCheckout}
+                    onComplete={handlePaymentComplete}
+                    onHold={handleHoldFromPayment}
+                />
             )}
             <OfflineCashPaymentModal
                 open={showOfflinePayment}
@@ -200,4 +214,4 @@ export default function CashierPage() {
             />
         </div>
     );
-                        }
+            }
