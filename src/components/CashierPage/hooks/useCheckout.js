@@ -1,13 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { toast } from 'react-toastify';
 import API from '../../../api/axios';
-import { buildOfflineSale, queueOfflineSale } from '../../../utils/offlineSync';
+import { buildOfflineSale, buildOfflineReceipt, queueOfflineSale } from '../../../utils/offlineSync';
 import { toSaleItem, baseQtyOf } from '../../../utils/packLine';
 import { postDisplayCart, postDisplayBill } from "../displayApi";
 
 export default function useCheckout({
     cart, clearCart, shift, isOnline, stockOf,
-    netSubtotal, totalDue, branch, fetchProducts, refreshPendingCount,
+    netSubtotal, totalDue, vatEnabled, vatAmount, vatRate,
+    branch, cashierName, branchName, fetchProducts, refreshPendingCount,
 }) {
     const [receipt, setReceipt] = useState(null); // set once the sale is created, pre-payment
     const [showPayment, setShowPayment] = useState(false);
@@ -20,8 +21,7 @@ export default function useCheckout({
 
     // ---- Checkout: online creates the Order + Receipt (unpaid), then opens
     // payment as before. Offline skips the server round trip entirely —
-    // there's nothing to round-trip to — and opens the local cash-only
-    // confirmation instead. ----
+    // there's nothing to round-trip to — and opens the local payment modal. ----
     const handleCheckout = async () => {
         if (cart.length === 0) return toast.error('Cart is empty');
         if (!shift) return toast.error('Open your shift before taking sales');
@@ -67,22 +67,32 @@ export default function useCheckout({
         setCheckingOut(false);
     };
 
-    // ---- Confirms an offline cash sale: no server call, just writes the
-    // sale to the local queue and clears the cart immediately so the
-    // cashier can keep ringing up the next customer without delay. ----
+    // ---- Confirms an offline sale (cash / till / both / reward / credit): no
+    // server call, just writes the sale to the local queue and clears the cart
+    // so the next customer can be served. Returns what the modal needs for its
+    // "saved" screen: a printable receipt and the change to give. The modal
+    // closes itself (via onClose) when the cashier taps Done. ----
     const handleOfflineCashConfirm = async (payment) => {
         const sale = buildOfflineSale({
             cart,
             branch,
             shiftId: shift?._id,
             totalDue,
-            tillAmount: payment?.tillAmount,
+            payment,
         });
         await queueOfflineSale(sale);
-        setShowOfflinePayment(false);
+
+        const offlineReceipt = buildOfflineReceipt(sale, {
+            totals: { netSubtotal, vatEnabled, vatRate, vatAmount, totalDue },
+            cashierName,
+            branchName,
+        });
+
         clearCart();
         refreshPendingCount();
         toast.success("Sale saved — will sync automatically once you're back online");
+
+        return { receipt: offlineReceipt, changeDue: offlineReceipt.changeGiven, onCredit: !!sale.credit };
     };
 
     const handlePaymentComplete = async () => {
