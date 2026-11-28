@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { useAuth } from '../hooks/useAuth';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import useStoreInfo from '../hooks/useStoreInfo';
@@ -16,6 +17,7 @@ import ShiftGate from '../components/CashierPage/ShiftGate';
 import CashierHeader from '../components/CashierPage/CashierHeader';
 import CatalogPanel from '../components/CashierPage/CatalogPanel';
 import CartPanel from '../components/CashierPage/CartPanel';
+import HeldSalesModal from '../components/CashierPage/HeldSalesModal';
 import useShift from '../components/CashierPage/hooks/useShift';
 import useProducts from '../components/CashierPage/hooks/useProducts';
 import useVatSettings from '../components/CashierPage/hooks/useVatSettings';
@@ -24,6 +26,7 @@ import useCashierSocket from '../components/CashierPage/hooks/useCashierSocket';
 import useOfflineSync from '../components/CashierPage/hooks/useOfflineSync';
 import useCheckout from '../components/CashierPage/hooks/useCheckout';
 import useDisplayBroadcast from '../components/CashierPage/hooks/useDisplayBroadcast';
+import useHeldSales, { rebuildLines } from '../components/CashierPage/hooks/useHeldSales';
 
 // Sends the Customer Display back to its Welcome screen (it stays signed in).
 // Must run BEFORE logout(), which clears the session this call needs.
@@ -42,15 +45,19 @@ export default function CashierPage() {
     const [showVoid, setShowVoid] = useState(false);
     const [showHistory, setShowHistory] = useState(false);
     const [showDisplay, setShowDisplay] = useState(false);
+    const [showHeld, setShowHeld] = useState(false);
 
     const { shift, shiftLoading, fetchShift } = useShift();
     const { products, fetchProducts } = useProducts(branch);
     const vatSettings = useVatSettings();
 
     const {
-        cart, stockOf, addToCart, updateQty, removeItem, clearCart,
+        cart, stockOf, addToCart, updateQty, removeItem, clearCart, loadCart,
         totalQty, vatEnabled, vatAmount, netSubtotal, totalDue,
     } = useCart({ products, isOnline, vatSettings });
+
+    // Held sales live in localStorage, scoped to this branch + shift, and expire after 1 hour
+    const heldSales = useHeldSales({ branch, shiftId: shift?._id });
 
     useDisplayBroadcast(cart);
 
@@ -65,6 +72,30 @@ export default function CashierPage() {
         cart, clearCart, shift, isOnline, stockOf,
         netSubtotal, totalDue, branch, fetchProducts, refreshPendingCount,
     });
+
+    // ---- Held sales ----
+    const handleHold = () => {
+        if (showPayment || receipt) return toast.error('Finish or close the payment first');
+        if (heldSales.hold(cart)) {
+            clearCart();
+            toast.success('Sale held for 1 hour');
+        }
+    };
+
+    const handleResumeHeld = (id) => {
+        const hadItems = cart.length > 0;
+        const draft = heldSales.resume(id, cart);   // items already on the till are auto-held, never lost
+        if (!draft) return;
+        const { lines, notes } = rebuildLines(draft.cart, products, isOnline);
+        loadCart(lines);
+        setShowHeld(false);
+        notes.forEach((n) => toast.warning(n));
+        if (hadItems) toast.info('Your previous items were put on hold');
+    };
+
+    const handleCancelHeld = (id) => {
+        if (heldSales.cancel(id)) toast.info('Held sale cancelled');
+    };
 
     const handleLogout = async () => {
         await resetDisplay();
@@ -99,7 +130,11 @@ export default function CashierPage() {
                 onBackToAdmin={() => navigate('/admin')}
                 onGoToDashboard={() => navigate('/home')}
                 onLogout={handleLogout}
-                onOpenCloseShift={() => setShowCloseShift(true)}
+                onOpenCloseShift={() => {
+                    if (heldSales.count > 0 &&
+                        !window.confirm(`${heldSales.count} held sale(s) will be lost when the shift closes. Continue?`)) return;
+                    setShowCloseShift(true);
+                }}
             />
 
             <div className="flex-1 flex overflow-hidden">
@@ -125,6 +160,9 @@ export default function CashierPage() {
                     onUpdateQty={updateQty}
                     onRemove={removeItem}
                     onCheckout={handleCheckout}
+                    onHold={handleHold}
+                    heldCount={heldSales.count}
+                    onOpenHeld={() => setShowHeld(true)}
                 />
             </div>
 
@@ -140,6 +178,7 @@ export default function CashierPage() {
             <CloseShiftModal open={showCloseShift} shiftId={shift?._id} onClose={() => setShowCloseShift(false)}
                 onClosed={async () => {
                     setShowCloseShift(false);
+                    heldSales.clearAll();   // held sales belong to this shift only
                     // Admin goes back to his dashboard; staff are logged out as before
                     if (user.isAdmin) { navigate('/admin'); return; }
                     await resetDisplay();
@@ -149,6 +188,16 @@ export default function CashierPage() {
             <VoidRequestModal open={showVoid} branch={branch} onClose={() => setShowVoid(false)} />
             <HistoryModal open={showHistory} branch={branch} onClose={() => setShowHistory(false)} />
             {showDisplay && <DisplayPinModal onClose={() => setShowDisplay(false)} />}
+            <HeldSalesModal
+                open={showHeld}
+                onClose={() => setShowHeld(false)}
+                active={heldSales.active}
+                expired={heldSales.expired}
+                now={heldSales.now}
+                currency={currency}
+                onResume={handleResumeHeld}
+                onCancel={handleCancelHeld}
+            />
         </div>
     );
-}
+                        }
