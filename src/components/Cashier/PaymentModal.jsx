@@ -25,7 +25,8 @@ const INPUT_SM = 'w-full bg-white border-2 border-purple-200 rounded-xl px-4 py-
 const BTN = 'w-full py-4 rounded-xl text-base font-extrabold text-white shadow-sm transition disabled:opacity-50';
 const CHIP = 'px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-sm font-bold text-gray-800 transition';
 
-export default function PaymentModal({ receipt, onClose, onComplete }) {
+// HOLD: new `onHold` prop
+export default function PaymentModal({ receipt, onClose, onComplete, onHold }) {
     const [method, setMethod] = useState('cash');
     const [phone, setPhone] = useState('');
     const [processing, setProcessing] = useState(false);
@@ -299,6 +300,27 @@ export default function PaymentModal({ receipt, onClose, onComplete }) {
         onClose();
     };
 
+    // ---- HOLD: park the sale so the next customer can be served ----
+    // Refused while an M-Pesa prompt is live (the customer may be entering their PIN)
+    // and once any part of the bill has been paid.
+    const handleHoldClick = async () => {
+        if (receipt.amountPaid > 0 || comboRemaining !== null) {
+            toast.error('A partial payment was already taken. Finish it, or request a void.');
+            return;
+        }
+        if (stkStatus === 'pending') {
+            toast.error('Waiting for the customer PIN. Wait for the result before holding.');
+            return;
+        }
+        setClosing(true);
+        clearInterval(pollRef.current);
+        try {
+            await onHold();
+        } finally {
+            setClosing(false);
+        }
+    };
+
     // ================= Post-payment: Confirm only =================
     if (paymentDone) {
         return (
@@ -364,14 +386,27 @@ export default function PaymentModal({ receipt, onClose, onComplete }) {
                             </p>
                         )}
                     </div>
-                    <button
-                        onClick={handleCloseClick}
-                        disabled={closing}
-                        aria-label="Close"
-                        className="shrink-0 w-11 h-11 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 disabled:opacity-50"
-                    >
-                        <X size={22} />
-                    </button>
+
+                    {/* HOLD: Hold + Close buttons */}
+                    <div className="shrink-0 flex items-center gap-2">
+                        {onHold && (
+                            <button
+                                onClick={handleHoldClick}
+                                disabled={closing || stkStatus === 'pending'}
+                                className="h-11 px-4 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 text-sm font-extrabold disabled:opacity-50"
+                            >
+                                Hold
+                            </button>
+                        )}
+                        <button
+                            onClick={handleCloseClick}
+                            disabled={closing}
+                            aria-label="Close"
+                            className="w-11 h-11 flex items-center justify-center rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 disabled:opacity-50"
+                        >
+                            <X size={22} />
+                        </button>
+                    </div>
                 </div>
 
                 <div className="border-t border-gray-100 mb-5" />
@@ -650,15 +685,15 @@ export default function PaymentModal({ receipt, onClose, onComplete }) {
                             </p>
                         </div>
                         <div>
-    <label className={LABEL}>Customer name *</label>
-    <CustomerNameInput
-        value={creditName}
-        onChange={setCreditName}
-        onPick={(c) => { if (c.phone) setCreditPhone(c.phone); }}
-        placeholder="Full name"
-        className={`${INPUT} !text-xl`}
-    />
-</div>
+                            <label className={LABEL}>Customer name *</label>
+                            <CustomerNameInput
+                                value={creditName}
+                                onChange={setCreditName}
+                                onPick={(c) => { if (c.phone) setCreditPhone(c.phone); }}
+                                placeholder="Full name"
+                                className={`${INPUT} !text-xl`}
+                            />
+                        </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div>
                                 <label className={LABEL}>Phone (optional)</label>
@@ -694,4 +729,4 @@ export default function PaymentModal({ receipt, onClose, onComplete }) {
             {confirmDialog}
         </div>
     );
-        }
+     }
