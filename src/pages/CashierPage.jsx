@@ -63,14 +63,17 @@ export default function CashierPage() {
 
     useCashierSocket({ branch, onCatalogChange: fetchProducts });
 
-    const { pendingSyncCount, syncing, runSync, refreshPendingCount } = useOfflineSync({ isOnline, fetchProducts });
+    // allowCredit is cached on-device so the Credit option still works offline
+    const { pendingSyncCount, syncing, runSync, refreshPendingCount, allowCredit } =
+        useOfflineSync({ isOnline, fetchProducts, branch });
 
     const {
         receipt, showPayment, checkingOut, showOfflinePayment, setShowOfflinePayment,
         handleCheckout, handleOfflineCashConfirm, handlePaymentComplete, handleCancelCheckout,
     } = useCheckout({
         cart, clearCart, shift, isOnline, stockOf,
-        netSubtotal, totalDue, branch, fetchProducts, refreshPendingCount,
+        netSubtotal, totalDue, vatEnabled, vatAmount, vatRate: vatSettings?.rate,
+        branch, cashierName: user.fullName, fetchProducts, refreshPendingCount,
     });
 
     // ---- Held sales ----
@@ -187,6 +190,7 @@ export default function CashierPage() {
                 open={showOfflinePayment}
                 onClose={() => setShowOfflinePayment(false)}
                 totalDue={totalDue}
+                allowCredit={allowCredit}
                 onConfirm={handleOfflineCashConfirm}
             />
             <CloseShiftModal open={showCloseShift} shiftId={shift?._id} onClose={() => setShowCloseShift(false)}
@@ -214,4 +218,4 @@ export default function CashierPage() {
             />
         </div>
     );
-            }
+}
