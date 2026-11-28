@@ -15,7 +15,19 @@ const bal = (r) => round2(r.amount - r.amountPaid);
 
 // Pay one bill (`single`) or all of a customer's bills (`records`, oldest first).
 // Partial amounts are fine; money clears the oldest bills first.
-export default function CreditPayModal({ customerName, records, single, onClose, onDone }) {
+//
+// Reused by cashier and admin:
+//   cashier (default): POST /credits/mine/settle
+//   admin:             settleUrl="/credits/customer/settle" extraBody={{ branch }}
+export default function CreditPayModal({
+    customerName,
+    records,
+    single,
+    onClose,
+    onDone,
+    settleUrl = '/credits/mine/settle',
+    extraBody = {},
+}) {
     const targets = single ? [single] : records;
     const owing = round2(targets.reduce((s, r) => s + bal(r), 0));
 
@@ -53,8 +65,10 @@ export default function CreditPayModal({ customerName, records, single, onClose,
 
         setSaving(true);
         try {
-            const body = single ? { creditId: single._id, payments } : { customerName, payments };
-            const res = await API.post('/credits/mine/settle', body);
+            const body = single
+                ? { creditId: single._id, customerName, payments, ...extraBody }
+                : { customerName, payments, ...extraBody };
+            const res = await API.post(settleUrl, body);
             toast.success(res.data.message);
             onDone();
         } catch (err) {
@@ -139,4 +153,4 @@ export default function CreditPayModal({ customerName, records, single, onClose,
             </div>
         </div>
     );
-}
+        }
