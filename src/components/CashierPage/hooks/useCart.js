@@ -75,6 +75,8 @@ export default function useCart({ products, isOnline, vatSettings }) {
 
     const removeItem = (lineKey) => setCart((prev) => prev.filter((i) => i.lineKey !== lineKey));
     const clearCart = () => setCart([]);
+    // Replaces the whole cart, used when resuming a held sale
+    const loadCart = (lines) => setCart(lines);
 
     // ---- Totals ----
     const totalQty = cart.reduce((sum, i) => sum + i.quantity, 0);
@@ -84,7 +86,7 @@ export default function useCart({ products, isOnline, vatSettings }) {
     );
 
     return {
-        cart, stockOf, piecesInCart, addToCart, updateQty, removeItem, clearCart,
+        cart, stockOf, piecesInCart, addToCart, updateQty, removeItem, clearCart, loadCart,
         totalQty, vatEnabled, vatAmount, netSubtotal, totalDue,
     };
 }
