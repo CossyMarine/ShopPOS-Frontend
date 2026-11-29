@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { toast } from 'react-toastify';
-import { ShieldAlert, X } from 'lucide-react';
+import { ShieldAlert, X, WifiOff } from 'lucide-react';
 import API from '../../api/axios';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 
 export default function VoidRequestModal({ open, onClose }) {
+    const { isOnline } = useOnlineStatus();
     const [billId, setBillId] = useState('');
     const [reason, setReason] = useState('');
     const [receipt, setReceipt] = useState(null);
@@ -16,6 +18,9 @@ export default function VoidRequestModal({ open, onClose }) {
 
     const lookup = async () => {
         if (!billId.trim()) return;
+        if (billId.trim().toUpperCase().startsWith('OFFLINE-')) {
+            return toast.error("That sale hasn't synced yet. Try again once it syncs and gets a real bill number.");
+        }
         setLooking(true);
         try {
             const res = await API.get(`/receipts/history`, { params: { q: billId.trim(), limit: 1 } });
@@ -53,11 +58,21 @@ export default function VoidRequestModal({ open, onClose }) {
                     <button onClick={() => { reset(); onClose(); }} className="text-gray-400 hover:text-gray-600"><X size={18} /></button>
                 </div>
 
+                {!isOnline && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3 flex items-start gap-2">
+                        <WifiOff size={14} className="text-amber-600 mt-0.5 shrink-0" />
+                        <p className="text-xs text-amber-800">
+                            You're offline. Void requests go to your manager for approval, so they need a connection.
+                            Sales made offline can be voided once they've synced.
+                        </p>
+                    </div>
+                )}
+
                 <label className="text-xs font-semibold text-gray-400 mb-1 block">Bill / Receipt ID</label>
                 <div className="flex gap-2 mb-3">
-                    <input value={billId} onChange={(e) => setBillId(e.target.value)} placeholder="e.g. #B0004"
-                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm font-mono" />
-                    <button onClick={lookup} disabled={looking} className="bg-gray-800 text-white px-3 rounded-xl text-xs font-bold">
+                    <input value={billId} onChange={(e) => setBillId(e.target.value)} placeholder="e.g. #B0004" disabled={!isOnline}
+                        className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm font-mono disabled:opacity-50" />
+                    <button onClick={lookup} disabled={looking || !isOnline} className="bg-gray-800 text-white px-3 rounded-xl text-xs font-bold disabled:opacity-50">
                         {looking ? '…' : 'Find'}
                     </button>
                 </div>
@@ -70,15 +85,15 @@ export default function VoidRequestModal({ open, onClose }) {
                 )}
 
                 <label className="text-xs font-semibold text-gray-400 mb-1 block">Reason for Void</label>
-                <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3}
+                <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} disabled={!isOnline}
                     placeholder="e.g. Customer changed their mind, wrong item scanned…"
-                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm mb-4" />
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm mb-4 disabled:opacity-50" />
 
-                <button onClick={submit} disabled={submitting}
+                <button onClick={submit} disabled={submitting || !isOnline}
                     className="w-full bg-red-500 hover:bg-red-600 text-white py-2.5 rounded-xl text-sm font-bold disabled:opacity-50">
                     {submitting ? 'Submitting…' : 'Submit for Manager Approval'}
                 </button>
             </div>
         </div>
     );
-}
+                                                                                                   }
