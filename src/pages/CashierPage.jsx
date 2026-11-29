@@ -47,7 +47,9 @@ export default function CashierPage() {
     const [showDisplay, setShowDisplay] = useState(false);
     const [showHeld, setShowHeld] = useState(false);
 
-    const { shift, shiftLoading, fetchShift } = useShift();
+    // The open shift is cached on-device, so a reload while offline keeps selling
+    const { shift, shiftLoading, fetchShift, forgetShift } =
+        useShift({ isOnline, userId: user._id || user.id });
     const { products, fetchProducts } = useProducts(branch);
     const vatSettings = useVatSettings();
 
@@ -193,16 +195,24 @@ export default function CashierPage() {
                 allowCredit={allowCredit}
                 onConfirm={handleOfflineCashConfirm}
             />
-            <CloseShiftModal open={showCloseShift} shiftId={shift?._id} onClose={() => setShowCloseShift(false)}
+            <CloseShiftModal
+                open={showCloseShift}
+                shiftId={shift?._id}
+                isOnline={isOnline}
+                pendingCount={pendingSyncCount}
+                onSyncNow={runSync}
+                onClose={() => setShowCloseShift(false)}
                 onClosed={async () => {
                     setShowCloseShift(false);
+                    forgetShift();          // a closed shift must never come back from the offline cache
                     heldSales.clearAll();   // held sales belong to this shift only
                     // Admin goes back to his dashboard; staff are logged out as before
                     if (user.isAdmin) { navigate('/admin'); return; }
                     await resetDisplay();
                     navigate('/login');
                     logout();
-                }} />
+                }}
+            />
             <VoidRequestModal open={showVoid} branch={branch} onClose={() => setShowVoid(false)} />
             <HistoryModal open={showHistory} branch={branch} onClose={() => setShowHistory(false)} />
             {showDisplay && <DisplayPinModal onClose={() => setShowDisplay(false)} />}
@@ -218,4 +228,4 @@ export default function CashierPage() {
             />
         </div>
     );
-}
+    }
