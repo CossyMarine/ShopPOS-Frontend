@@ -9,6 +9,12 @@ const AuthContext = createContext(null);
 // the cashier screen without a connection. A real 401 clears it.
 const USER_CACHE_KEY = "shoppos-last-user";
 
+// Held sales (see useHeldSales) belong to the SHIFT, not the login session.
+// They are keyed "heldSales:<branch>:<shiftId>", so no other cashier or shift
+// can ever see them, and closing the shift clears them. Logout keeps them so a
+// cashier who logs out and back in on the same open shift still finds them.
+const HELD_PREFIX = "heldSales:";
+
 const readCachedUser = () => {
   try {
     const raw = localStorage.getItem(USER_CACHE_KEY);
@@ -67,8 +73,15 @@ export function AuthProvider({ children }) {
     } finally {
       setUser(null);
       try {
+        // Remember held sales, wipe everything else, then put the held sales back.
+        const keep = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(HELD_PREFIX)) keep.push([k, localStorage.getItem(k)]);
+        }
         localStorage.clear();
         sessionStorage.clear();
+        keep.forEach(([k, v]) => localStorage.setItem(k, v));
       } catch {
         /* storage may be unavailable in some contexts — ignore */
       }
@@ -101,4 +114,4 @@ export function useAuth() {
     throw new Error("useAuth must be used within an <AuthProvider>");
   }
   return ctx;
-}
+  }
