@@ -1,13 +1,33 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
-import { Lock, X, AlertTriangle, WifiOff } from 'lucide-react';
+import { Lock, X, AlertTriangle, WifiOff, Clock } from 'lucide-react';
 import API from '../../api/axios';
 
-export default function CloseShiftModal({ open, shiftId, onClose, onClosed, isOnline = true, pendingCount = 0, onSyncNow }) {
+// "29 Nov 2026, 08:00 am" — Nairobi time, same as the receipts
+const fmtDateTime = (d) =>
+    new Date(d).toLocaleString('en-KE', {
+        timeZone: 'Africa/Nairobi',
+        day: '2-digit', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit',
+    });
+
+// 8 hours · 8 hours 12 minutes · 45 minutes
+const fmtDuration = (ms) => {
+    const totalMin = Math.max(Math.floor(ms / 60000), 0);
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    const parts = [];
+    if (h > 0) parts.push(`${h} hour${h !== 1 ? 's' : ''}`);
+    if (m > 0 || h === 0) parts.push(`${m} minute${m !== 1 ? 's' : ''}`);
+    return parts.join(' ');
+};
+
+export default function CloseShiftModal({ open, shiftId, openedAt, onClose, onClosed, isOnline = true, pendingCount = 0, onSyncNow }) {
     const [summary, setSummary] = useState(null);
     const [closingCashCount, setClosingCashCount] = useState('');
     const [notes, setNotes] = useState('');
     const [closing, setClosing] = useState(false);
+    const [now, setNow] = useState(Date.now());
 
     // The Z-report is built on the server from synced sales, so it can only be
     // trusted when we're online AND every offline sale has been uploaded.
@@ -18,6 +38,14 @@ export default function CloseShiftModal({ open, shiftId, onClose, onClosed, isOn
             API.get(`/shifts/${shiftId}/summary`).then((res) => setSummary(res.data)).catch(() => {});
         }
     }, [open, shiftId, isOnline, pendingCount]);
+
+    // Keep "open for …" and the end time current while the modal is showing
+    useEffect(() => {
+        if (!open) return;
+        setNow(Date.now());
+        const id = setInterval(() => setNow(Date.now()), 30000);
+        return () => clearInterval(id);
+    }, [open]);
 
     if (!open) return null;
 
@@ -37,6 +65,9 @@ export default function CloseShiftModal({ open, shiftId, onClose, onClosed, isOn
 
     const hasCredit = summary && (summary.creditGiven > 0 || summary.creditCollected > 0);
 
+    // Prefer the shift we already have on the till (works offline), else the server summary
+    const started = openedAt || summary?.openedAt;
+
     return (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-gray-200 max-h-[95vh] overflow-y-auto">
@@ -46,6 +77,19 @@ export default function CloseShiftModal({ open, shiftId, onClose, onClosed, isOn
                     </h3>
                     <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X size={18} /></button>
                 </div>
+
+                {started && (
+                    <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 mb-4 flex items-start gap-2.5">
+                        <Clock size={15} className="text-blue-500 mt-0.5 shrink-0" />
+                        <div className="text-xs text-blue-900 space-y-0.5">
+                            <p className="font-bold">
+                                This shift has been open for {fmtDuration(now - new Date(started).getTime())}
+                            </p>
+                            <p>From: <span className="font-semibold">{fmtDateTime(started)}</span></p>
+                            <p>To: <span className="font-semibold">{fmtDateTime(now)}</span></p>
+                        </div>
+                    </div>
+                )}
 
                 {blocked && (
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 flex items-start gap-2">
