@@ -17,6 +17,7 @@ const STATUS_STYLE = {
     paid: 'bg-green-100 text-green-700',
     credit: 'bg-rose-100 text-rose-700',
     voided: 'bg-red-100 text-red-700',
+    cancelled: 'bg-gray-100 text-gray-500',
 };
 
 // A bill that was given on credit (still owing, or since settled) can only be voided whole
@@ -252,7 +253,8 @@ export default function HistoryModal({ open, onClose, branch }) {
                                 <button onClick={() => reprint(r)} disabled={printingId === r._id} className="flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg disabled:opacity-50">
                                     <Printer size={12} /> {printingId === r._id ? '…' : 'Reprint'}
                                 </button>
-                                {r.status !== 'voided' && (
+                                {/* A cancelled checkout never had money on it, so there is nothing to void */}
+                                {!['voided', 'cancelled'].includes(r.status) && (
                                     <button onClick={() => openVoidPanel(r)} className="flex items-center gap-1 text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 px-2.5 py-1.5 rounded-lg">
                                         <ShieldAlert size={12} /> Void
                                     </button>
@@ -381,4 +383,4 @@ export default function HistoryModal({ open, onClose, branch }) {
             <PrintReceipt receipt={printReceipt} />
         </div>
     );
-}
+                }
