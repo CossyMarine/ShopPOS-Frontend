@@ -143,6 +143,11 @@ export default function OrdersLedger({ branch } = {}) {
 
         socket.on('receipt:paid', () => { fetchData(); fetchSummary(); fetchAllReceipts(allPage); setTick((t) => t + 1); });
         socket.on('receipt:updated', () => { fetchData(); fetchPendingOnline(); fetchAllReceipts(allPage); });
+        // A cashier cancelled an unpaid checkout (or a void was approved): the bill
+        // leaves the Unpaid tab and shows as cancelled/voided in All.
+        const onCancelled = () => { fetchData(); fetchSummary(); fetchPendingOnline(); fetchAllReceipts(allPage); };
+        socket.on('receipt:voided', onCancelled);
+        socket.on('sale:cancelled', onCancelled);
         // Credit given / settled — changes today's totals, the sales figures and the bill statuses
         const onCredit = () => { fetchData(); fetchSummary(); fetchAllReceipts(allPage); setTick((t) => t + 1); };
         socket.on('credit:created', onCredit);
@@ -169,6 +174,7 @@ export default function OrdersLedger({ branch } = {}) {
     const rowHighlight = (status) => {
         if (status === 'paid') return 'bg-emerald-50/40 hover:bg-emerald-50/70';
         if (status === 'voided') return 'bg-red-50/40 hover:bg-red-50/70';
+        if (status === 'cancelled') return 'bg-gray-50/60 hover:bg-gray-100/70 text-gray-500';
         if (status === 'partial') return 'bg-blue-50/40 hover:bg-blue-50/70';
         if (status === 'credit') return 'bg-rose-50/40 hover:bg-rose-50/70';
         return 'bg-amber-50/40 hover:bg-amber-50/70';
@@ -309,4 +315,4 @@ export default function OrdersLedger({ branch } = {}) {
             />
         </div>
     );
-}
+            }
