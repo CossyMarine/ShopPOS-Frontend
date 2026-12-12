@@ -4,7 +4,7 @@ import { money, formatDateTime } from '../../../utils/dashboardHelpers';
 const PILL = {
   paid: 'bg-emerald-50 text-emerald-700', unpaid: 'bg-amber-50 text-amber-700',
   partial: 'bg-amber-50 text-amber-700', voided: 'bg-red-50 text-red-600',
-  credit: 'bg-rose-50 text-rose-700',
+  credit: 'bg-rose-50 text-rose-700', cancelled: 'bg-slate-100 text-slate-500',
 };
 
 export default function Receipts({ D, onView }) {
@@ -46,4 +46,4 @@ export default function Receipts({ D, onView }) {
       </div>
     </section>
   );
-            }
+}
