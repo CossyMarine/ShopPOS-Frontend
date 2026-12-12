@@ -26,8 +26,15 @@ const STATUS_STYLE = {
   partial: "bg-blue-100 text-blue-700",
   paid: "bg-green-100 text-green-700",
   voided: "bg-red-100 text-red-700",
+  cancelled: "bg-stone-100 text-stone-500",
 };
-const STATUS_LABEL = { unpaid: "Unpaid", partial: "Partially Paid", paid: "Paid", voided: "Voided" };
+const STATUS_LABEL = {
+  unpaid: "Unpaid",
+  partial: "Partially Paid",
+  paid: "Paid",
+  voided: "Voided",
+  cancelled: "Cancelled",
+};
 
 function ItemImage({ src, alt }) {
   const [broken, setBroken] = useState(false);
@@ -89,16 +96,16 @@ export default function OrdersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  // Live-refresh when a bill of ours changes (paid, partially paid, etc.)
+  // Live-refresh when a bill of ours changes (paid, partially paid, cancelled, etc.)
   useEffect(() => {
     if (!user) return;
     const socket = createSocket();
-    socket.on("receipt:paid", (receipt) => {
+    const refreshIfMine = (receipt) => {
       if (String(receipt.customer) === String(user.id)) loadBills(page);
-    });
-    socket.on("receipt:updated", (receipt) => {
-      if (String(receipt.customer) === String(user.id)) loadBills(page);
-    });
+    };
+    socket.on("receipt:paid", refreshIfMine);
+    socket.on("receipt:updated", refreshIfMine);
+    socket.on("receipt:voided", refreshIfMine); // also fired when a bill is cancelled
     return () => socket.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, page]);
@@ -271,4 +278,4 @@ export default function OrdersPage() {
       <BottomNav />
     </div>
   );
-        }
+                    }
