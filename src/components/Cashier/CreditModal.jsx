@@ -6,20 +6,24 @@ import API from '../../api/axios';
 import { formatKenyanDateTime } from '../../utils/formatDate';
 import { lineLabel, lineQtyPrice } from '../../utils/packLine';
 import CreditPayModal from './CreditPayModal';
+import CreditHistoryPanel from './CreditHistoryPanel';
 
 const round2 = (n) => Number(Number(n).toFixed(2));
 
-// The logged-in cashier's own credit: customers -> their bills -> pay.
+// The logged-in cashier's own credit: customers -> their bills -> pay,
+// plus a History tab showing every credit given and payment received.
 export default function CreditModal({ open, onClose, initialName, onChanged }) {
     const [customers, setCustomers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [q, setQ] = useState('');
+    const [tab, setTab] = useState('owing');          // owing | history
 
     const [selected, setSelected] = useState(null);   // customer name
     const [records, setRecords] = useState([]);
     const [recLoading, setRecLoading] = useState(false);
     const [expanded, setExpanded] = useState(null);
     const [paying, setPaying] = useState(null);       // { single? }
+    const [showHist, setShowHist] = useState(false);  // customer payment history
 
     const loadCustomers = useCallback(() => {
         setLoading(true);
@@ -40,8 +44,10 @@ export default function CreditModal({ open, onClose, initialName, onChanged }) {
     useEffect(() => {
         if (!open) return;
         setQ('');
+        setTab('owing');
         setExpanded(null);
         setPaying(null);
+        setShowHist(false);
         loadCustomers();
         if (initialName) { setSelected(initialName); loadRecords(initialName); }
         else { setSelected(null); setRecords([]); }
@@ -50,7 +56,7 @@ export default function CreditModal({ open, onClose, initialName, onChanged }) {
 
     if (!open) return null;
 
-    const openCustomer = (name) => { setSelected(name); setExpanded(null); loadRecords(name); };
+    const openCustomer = (name) => { setSelected(name); setExpanded(null); setShowHist(false); loadRecords(name); };
 
     const afterPay = async () => {
         setPaying(null);
@@ -70,7 +76,10 @@ export default function CreditModal({ open, onClose, initialName, onChanged }) {
                 <div className="p-4 border-b border-gray-100 flex items-center justify-between shrink-0 bg-gray-50/60">
                     <div className="flex items-center gap-2 min-w-0">
                         {selected && (
-                            <button onClick={() => { setSelected(null); setRecords([]); }} className="text-gray-500 p-1">
+                            <button
+                                onClick={() => { setSelected(null); setRecords([]); setShowHist(false); }}
+                                className="text-gray-500 p-1"
+                            >
                                 <ChevronLeft size={20} />
                             </button>
                         )}
@@ -82,8 +91,32 @@ export default function CreditModal({ open, onClose, initialName, onChanged }) {
                     <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-1"><X size={20} /></button>
                 </div>
 
-                {/* ---- Customer list ---- */}
+                {/* ---- Tabs: Owing | History ---- */}
                 {!selected && (
+                    <div className="px-4 pt-3 flex gap-2 shrink-0">
+                        {[['owing', 'Owing'], ['history', 'History']].map(([id, label]) => (
+                            <button
+                                key={id}
+                                onClick={() => setTab(id)}
+                                className={`px-4 py-1.5 rounded-lg text-xs font-bold ${
+                                    tab === id ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600'
+                                }`}
+                            >
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                {/* ---- History tab: all credit activity ---- */}
+                {!selected && tab === 'history' && (
+                    <div className="flex-1 overflow-y-auto px-4 py-3">
+                        <CreditHistoryPanel endpoint="/credits/mine/history" mineToggle defaultPreset="today" />
+                    </div>
+                )}
+
+                {/* ---- Customer list ---- */}
+                {!selected && tab === 'owing' && (
                     <>
                         <div className="px-4 pt-3 shrink-0">
                             <div className="relative">
@@ -214,6 +247,25 @@ export default function CreditModal({ open, onClose, initialName, onChanged }) {
                                     </div>
                                 );
                             })}
+
+                            {/* Payment history for this customer, including cleared bills */}
+                            <div className="pt-2">
+                                <button
+                                    onClick={() => setShowHist((v) => !v)}
+                                    className="w-full text-xs font-bold px-3 py-2.5 rounded-lg bg-gray-100 text-gray-700"
+                                >
+                                    {showHist ? 'Hide' : 'Show'} payment history
+                                </button>
+                                {showHist && (
+                                    <div className="mt-3">
+                                        <CreditHistoryPanel
+                                            endpoint="/credits/mine/history"
+                                            customer={selected}
+                                            defaultPreset="1y"
+                                        />
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </>
                 )}
@@ -230,4 +282,4 @@ export default function CreditModal({ open, onClose, initialName, onChanged }) {
             )}
         </div>
     );
-      }
+                                                              }
