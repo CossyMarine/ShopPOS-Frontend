@@ -15,6 +15,7 @@ const bal = (r) => round2(r.amount - r.amountPaid);
 
 // Pay one bill (`single`) or all of a customer's bills (`records`, oldest first).
 // Partial amounts are fine; money clears the oldest bills first.
+// Till and M-Pesa payments must carry a reference code (the server enforces it too).
 //
 // Reused by cashier and admin:
 //   cashier (default): POST /credits/mine/settle
@@ -59,6 +60,12 @@ export default function CreditPayModal({
     const submit = async () => {
         if (!(paying > 0)) return toast.error('Enter an amount');
         if (over) return toast.error(`Amount is more than the balance (KES ${owing.toLocaleString()})`);
+
+        const missingRef = METHODS.find(
+            (m) => m.id !== 'cash' && num(m.id) > 0 && !refs[m.id]?.trim()
+        );
+        if (missingRef) return toast.error(`Enter the ${missingRef.label} reference`);
+
         const payments = METHODS
             .filter((m) => num(m.id) > 0)
             .map((m) => ({ method: m.id, amount: num(m.id), reference: refs[m.id]?.trim() || undefined }));
@@ -120,8 +127,10 @@ export default function CreditPayModal({
                                 <input
                                     value={refs[id]}
                                     onChange={(e) => setRefs((r) => ({ ...r, [id]: e.target.value }))}
-                                    placeholder={id === 'mpesa_till' ? 'M-Pesa code (optional)' : 'Till reference (optional)'}
-                                    className="w-full mt-2 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold"
+                                    placeholder={id === 'mpesa_till' ? 'M-Pesa code (required)' : 'Till reference (required)'}
+                                    className={`w-full mt-2 bg-gray-50 border rounded-lg px-3 py-2 text-xs font-semibold ${
+                                        refs[id]?.trim() ? 'border-gray-200' : 'border-amber-300'
+                                    }`}
                                 />
                             )}
                         </div>
@@ -153,4 +162,4 @@ export default function CreditPayModal({
             </div>
         </div>
     );
-        }
+            }
