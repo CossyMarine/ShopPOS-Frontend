@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import API from '../../api/axios';
 import PaymentDetailsModal from './PaymentDetailsModal';
 import CreditCustomersView from './CreditCustomersView';
+import CreditHistoryPanel from '../Cashier/CreditHistoryPanel';
 
 
 const STATUS_STYLE = {
@@ -91,6 +92,9 @@ function CreditBillsView({ onChanged }) {
         const n = parseFloat(amount);
         if (!(n > 0)) return toast.error('Enter a valid amount');
         if (n > settling.balance + 0.001) return toast.error(`Maximum is ${fmt(settling.balance)}`);
+        if (method !== 'cash' && !reference.trim()) {
+            return toast.error('Enter the M-Pesa / till code');
+        }
         setSaving(true);
         try {
             const res = await API.post(`/credits/${settling._id}/settle`, {
@@ -273,7 +277,7 @@ function CreditBillsView({ onChanged }) {
 
                         {method !== 'cash' && (
                             <input value={reference} onChange={(e) => setReference(e.target.value)}
-                                placeholder="M-Pesa code (optional)"
+                                placeholder="M-Pesa / till code (required)"
                                 className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm" />
                         )}
 
@@ -291,7 +295,7 @@ function CreditBillsView({ onChanged }) {
 }
 
 /* ============================================================
-   Tab entry point: Customers | Bills toggle
+   Tab entry point: Customers | Bills | History toggle
    ============================================================ */
 export default function CreditRecordsTab({ onChanged }) {
     const [view, setView] = useState('customers');
@@ -314,11 +318,19 @@ export default function CreditRecordsTab({ onChanged }) {
             <div className="flex gap-2">
                 {toggle('customers', 'Customers')}
                 {toggle('bills', 'Bills')}
+                {toggle('history', 'History')}
             </div>
 
-            {view === 'customers'
-                ? <CreditCustomersView onChanged={onChanged} />
-                : <CreditBillsView onChanged={onChanged} />}
+            {view === 'customers' && <CreditCustomersView onChanged={onChanged} />}
+            {view === 'bills' && <CreditBillsView onChanged={onChanged} />}
+            {view === 'history' && (
+                <CreditHistoryPanel
+                    endpoint="/credits/history"
+                    exportEndpoint="/credits/history/export"
+                    showPeople
+                    defaultPreset="7d"
+                />
+            )}
         </div>
     );
-                }
+        }
