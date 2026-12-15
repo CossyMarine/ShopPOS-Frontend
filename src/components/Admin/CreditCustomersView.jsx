@@ -1,3 +1,4 @@
+// src/components/Admin/CreditCustomersView.jsx
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
 import {
@@ -9,6 +10,7 @@ import { createSocket } from '../../lib/socket';
 import { formatKenyanDateTime } from '../../utils/formatDate';
 import { lineLabel, lineQtyPrice } from '../../utils/packLine';
 import CreditPayModal from '../Cashier/CreditPayModal';
+import CreditHistoryPanel from '../Cashier/CreditHistoryPanel';
 
 const round2 = (n) => Number(Number(n).toFixed(2));
 const kes = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
@@ -38,12 +40,26 @@ const printStatement = (cust, records) => {
             <td class="r"><b>${bal(r).toLocaleString()}</b></td>
         </tr>`).join('');
 
+    // Every payment received on the bills above, oldest first
+    const pays = records
+        .flatMap((r) => (r.settlements || []).map((s) => ({ ...s, billId: r.billId })))
+        .sort((a, b) => new Date(a.paidAt) - new Date(b.paidAt));
+    const payRows = pays.map((s) => `
+        <tr>
+            <td>${new Date(s.paidAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })}</td>
+            <td>${esc(s.billId)}</td>
+            <td>${esc(String(s.method).replace('_', ' '))}${s.reference ? ` · ${esc(s.reference)}` : ''}</td>
+            <td>${esc(s.receivedByName || '—')}</td>
+            <td class="r">${s.amount.toLocaleString()}</td>
+        </tr>`).join('');
+
     const w = window.open('', '_blank', 'width=800,height=900');
     if (!w) return toast.error('Allow pop-ups to print the statement');
     w.document.write(`<!doctype html><html><head><title>Statement - ${esc(cust.name)}</title>
         <style>
             body{font-family:Arial,sans-serif;padding:28px;color:#111}
             h1{margin:0 0 4px;font-size:20px} p{margin:2px 0;color:#555;font-size:13px}
+            h2{font-size:15px;margin:22px 0 0}
             table{width:100%;border-collapse:collapse;margin-top:18px;font-size:13px}
             th,td{padding:8px;border-bottom:1px solid #ddd;text-align:left}
             .r{text-align:right} .total{margin-top:16px;text-align:right;font-size:16px}
@@ -55,6 +71,11 @@ const printStatement = (cust, records) => {
             <thead><tr><th>Bill</th><th>Date</th><th>Pay date</th><th class="r">Amount</th><th class="r">Paid</th><th class="r">Balance</th></tr></thead>
             <tbody>${rows}</tbody>
         </table>
+        ${pays.length ? `<h2>Payments received</h2>
+        <table>
+            <thead><tr><th>Date</th><th>Bill</th><th>Method</th><th>Received by</th><th class="r">Amount</th></tr></thead>
+            <tbody>${payRows}</tbody>
+        </table>` : ''}
         <p class="total">Total owing: <b>KES ${total.toLocaleString()}</b></p>
         </body></html>`);
     w.document.close();
@@ -73,6 +94,7 @@ export default function CreditCustomersView({ onChanged }) {
     const [recLoading, setRecLoading] = useState(false);
     const [expanded, setExpanded] = useState(null);
     const [paying, setPaying] = useState(null);
+    const [showHistory, setShowHistory] = useState(false);
 
     const loadCustomers = useCallback(() => {
         setLoading(true);
@@ -104,8 +126,8 @@ export default function CreditCustomersView({ onChanged }) {
         return () => socket.disconnect();
     }, [selected, loadCustomers, loadRecords]);
 
-    const openCustomer = (c) => { setSelected(c); setExpanded(null); loadRecords(c); };
-    const closeCustomer = () => { setSelected(null); setRecords([]); };
+    const openCustomer = (c) => { setSelected(c); setExpanded(null); setShowHistory(false); loadRecords(c); };
+    const closeCustomer = () => { setSelected(null); setRecords([]); setShowHistory(false); };
 
     const afterPay = async () => {
         setPaying(null);
@@ -253,6 +275,26 @@ export default function CreditCustomersView({ onChanged }) {
                             </div>
                         );
                     })}
+                </div>
+
+                {/* Full history for this customer, including bills that are already cleared */}
+                <div>
+                    <button onClick={() => setShowHistory((v) => !v)}
+                        className="w-full text-xs font-bold px-3 py-2.5 rounded-lg bg-white border border-gray-200 text-gray-700 hover:text-orange-500">
+                        {showHistory ? 'Hide' : 'Show'} full history (includes cleared bills)
+                    </button>
+                    {showHistory && (
+                        <div className="mt-3">
+                            <CreditHistoryPanel
+                                endpoint="/credits/history"
+                                exportEndpoint="/credits/history/export"
+                                customer={selected.name}
+                                branchId={selected.branchId}
+                                defaultPreset="1y"
+                                showPeople
+                            />
+                        </div>
+                    )}
                 </div>
 
                 {paying && (
