@@ -147,7 +147,7 @@ export default function useReceiveStock({ products, suppliers, branch, focusReq,
             const { data } = await API.post('/goods-receipts', {
                 ...wire, branch, allowDuplicate,
                 supplier: supplierMatch?._id || null, supplierName: inv.supplier.trim(), createSupplier: !supplierMatch && !!inv.supplier.trim() && inv.saveSupplier,
-                invoice: inv.invoice, etimsNo: inv.etimsNo, po: inv.po, deliveryDate: inv.ddate, driver: inv.driver, terms: inv.terms, receivedByName: inv.recvBy, note: inv.note, // CHANGED: etimsNo
+                invoice: inv.invoice, etimsNo: inv.etimsNo, vatUse: inv.vatUse, po: inv.po, deliveryDate: inv.ddate, driver: inv.driver, terms: inv.terms, receivedByName: inv.recvBy, note: inv.note, // CHANGED: etimsNo
             });
             // Remove only the lines that were saved. Other lines stay in the draft.
             const savedIds = new Set(visible.map((l) => l.id));
