@@ -1,12 +1,14 @@
 import {
     LayoutDashboard, Boxes, ReceiptText, CreditCard,
     ShieldAlert, Users, Store, Settings, ClipboardList, LogOut, X, Brain, BarChart3, ArrowRightLeft, Tag,
+    Landmark,
 } from 'lucide-react';
 import useStoreInfo from '../../hooks/useStoreInfo';
 
 export const ADMIN_NAV_ITEMS = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+    { id: 'tax', label: 'Tax', icon: Landmark },
     { id: 'products', label: 'Products & Stock', icon: Boxes },
     { id: 'transfers', label: 'Stock Transfers', icon: ArrowRightLeft },
     { id: 'pricing', label: 'Pricing & Promotions', icon: Tag },
@@ -152,4 +154,4 @@ export default function AdminSidebar({
             </aside>
         </>
     );
-                            }
+                }
