@@ -24,7 +24,7 @@ import AnalyticsPage from '../components/Admin/AnalyticsPage';
 import StockAdjustmentsView from '../components/Admin/StockAdjustmentsView';
 import StockTransfers from '../components/Storekeeper/StockTransfers';
 import PricingPromotions from '../components/Admin/PricingPromotions';
-
+import TaxPage from '../components/Admin/TaxPage';
 
 const VIEWS = {
     dashboard: DashboardOverview,
@@ -40,6 +40,7 @@ const VIEWS = {
     'ai-insights': AiInsights,
     branches: BranchesManagement,
     settings: SettingsManagement,
+    tax: TaxPage,
 };
 
 function AdminInner() {
@@ -99,7 +100,7 @@ function AdminInner() {
 
     const navItems = user?.isAdmin
         ? ADMIN_NAV_ITEMS
-        : ADMIN_NAV_ITEMS.filter((item) => item.id !== 'branches');
+        : ADMIN_NAV_ITEMS.filter((item) => item.id !== 'branches'&& item.id !== 'tax');
 
     const ActiveComponent = VIEWS[activeView] || DashboardOverview;
 
