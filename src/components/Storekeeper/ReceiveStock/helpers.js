@@ -12,7 +12,7 @@ export const TERMS = ['Cash on delivery', '7 days', '14 days', '30 days', '60 da
 export const blankInv = (by = '') => ({
     supplier: '', saveSupplier: true, invoice: '', etimsNo: '', po: '', ddate: today(), driver: '',
     terms: 'Cash on delivery', recvBy: by, note: '', discPct: '', discAmt: '', delivery: '',
-    vatOn: false, vatTouched: false, vatMode: 'excl', vatNR: false,
+    vatOn: false, vatTouched: false, vatMode: 'excl', vatNR: false, vatUse: 'taxable',
 });
 
 export const unitList = (p) => [...packsOf(p).map((k) => ({ key: String(k._id), name: k.name, qty: k.qty })), { key: 'b', name: baseAbbr(p), qty: 1, base: true }];
