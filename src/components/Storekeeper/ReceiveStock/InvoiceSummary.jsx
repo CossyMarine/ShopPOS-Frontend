@@ -2,6 +2,17 @@ import { money } from '../productManagementUtils';
 
 // CHANGED: new prop vatCfg = { registered, rate }
 export default function InvoiceSummary({ inv, setI, T, vatCfg, issues, hiddenCount, saving, confirmLabel, onIssueClick, onConfirm }) {
+    const vatUse = inv.vatUse || 'taxable';
+
+    // What the note under the totals says about this VAT
+    const vatNote = () => {
+        if (inv.vatNR || !vatCfg.registered) return 'This VAT is added to product cost.';
+        if (vatUse === 'exempt' || vatUse === 'blocked') return 'None of this VAT can be claimed.';
+        if (!inv.etimsNo) return 'This VAT cannot be claimed without the supplier eTIMS invoice no.';
+        if (vatUse === 'mixed') return 'Part of this VAT can be claimed, based on your taxable share of sales.';
+        return `KES ${money(T.vat)} will be claimed back against VAT collected on sales.`;
+    };
+
     return (
         <aside className="xl:sticky xl:top-4 space-y-5">
             <section className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
@@ -24,6 +35,18 @@ export default function InvoiceSummary({ inv, setI, T, vatCfg, issues, hiddenCou
                         <p className="text-[11px] text-gray-500">Applies to standard-rated lines only. Zero-rated and exempt lines get no VAT.</p>
                         {/* CHANGED: locked on when the shop is not VAT-registered */}
                         <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer"><input type="checkbox" className="w-4 h-4 accent-orange-500" checked={inv.vatNR} disabled={!vatCfg.registered} onChange={(e) => setI('vatNR', e.target.checked)} /> VAT is not recoverable, add it to my cost</label>
+                        {!inv.vatNR && vatCfg.registered && (
+                            <div className="mt-2">
+                                <label className="sk-label">What are these goods for?</label>
+                                <select className="input" value={vatUse} onChange={(e) => setI('vatUse', e.target.value)}>
+                                    <option value="taxable">Taxable sales (claim 100%)</option>
+                                    <option value="mixed">Mixed (claim by taxable share)</option>
+                                    <option value="exempt">Exempt sales (claim 0%)</option>
+                                    <option value="blocked">Not allowable (claim 0%)</option>
+                                </select>
+                                {!inv.etimsNo && <p className="text-[11px] text-amber-700 mt-1">Add the supplier eTIMS invoice no., or this VAT cannot be claimed.</p>}
+                            </div>
+                        )}
                         {!vatCfg.registered && <p className="text-[11px] text-amber-700">VAT is off in Settings, so this VAT can't be claimed and goes into cost.</p>}
                     </div>
                 )}
@@ -33,9 +56,7 @@ export default function InvoiceSummary({ inv, setI, T, vatCfg, issues, hiddenCou
                 </dl>
                 {/* CHANGED: says what happens to the VAT */}
                 {inv.vatOn && T.vat > 0 && (
-                    <p className="text-[11px] text-gray-500 mt-2">
-                        {inv.vatNR ? 'This VAT is added to product cost.' : `KES ${money(T.vat)} will be claimed back against VAT collected on sales.`}
-                    </p>
+                    <p className="text-[11px] text-gray-500 mt-2">{vatNote()}</p>
                 )}
                 {T.saved > 0 && <div className="mt-4 rounded-xl bg-emerald-50 text-emerald-800 text-sm font-semibold p-3 text-center">You save KES {money(T.saved)} on this delivery</div>}
                 <div className="mt-4 space-y-1.5">
