@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { toast } from 'react-toastify';
-import { Scale, Percent, RefreshCw, ChartPie, History, ChevronRight, Loader2 } from 'lucide-react';
+import { Scale, Percent, RefreshCw, ChartPie, History, ChevronRight, Loader2, Landmark } from 'lucide-react';
 import API from '../../../api/axios';
 import { useAuth } from '../../../hooks/useAuth';
 import { getSummary, previewSummary, saveConfig, getAudit } from './api';
@@ -12,7 +12,8 @@ import './tax.css';
 
 const TAX = {
     vat: ['Value Added Tax (VAT)', Percent, 'Output VAT on standard-rated lines. Zero-rated lines count towards the threshold but carry no output VAT.'],
-    tot: ['Turnover Tax (TOT)', RefreshCw, 'Simple tax on gross sales. Excludes Income Tax.'],
+    tot: ['Turnover Tax (TOT)', RefreshCw, 'Simple tax on gross sales, normally charged instead of Income Tax.'],
+    inc: ['Income Tax', Landmark, 'Tax on profit: net sales minus cost of goods, salaries, petty cash, write-offs and recorded expenses.'],
 };
 const LABEL = {
     'vat.priceMode': 'Product prices', 'tot.base': 'TOT calculated on', rounding: 'Rounding',
@@ -21,10 +22,11 @@ const LABEL = {
 const pick = (c) => ({
     vat: { enabled: c.vat.enabled, rate: c.vat.rate, from: c.vat.from, priceMode: c.vat.priceMode },
     tot: { enabled: c.tot.enabled, rate: c.tot.rate, from: c.tot.from, base: c.tot.base },
+    inc: { enabled: !!c.inc?.enabled, rate: c.inc?.rate ?? 30, from: c.inc?.from || '2000-01-01' },
     kraPin: c.kraPin || '', cuSerial: c.cuSerial || '', vatThreshold: c.vatThreshold,
     totFloor: c.totFloor, totCeiling: c.totCeiling, rounding: c.rounding,
 });
-const regime = (s) => (s.vat.enabled ? 'VAT only' : s.tot.enabled ? 'TOT only' : 'Not registered');
+const regime = (s) => [s.vat.enabled && 'VAT', s.tot.enabled && 'TOT', s.inc.enabled && 'Income Tax'].filter(Boolean).join(' + ') || 'Not registered';
 const differs = (a, b) => String(a) !== String(b);
 function diff(a, b) {
     const o = [];
@@ -109,15 +111,12 @@ export default function TaxPage({ branch }) {
         if (b) n[a][b] = v; else n[a] = v;
         return n;
     });
-    const toggle = (k) => {
-        const n = clone(draft), was = n[k].enabled, o = k === 'vat' ? 'tot' : 'vat';
-        n[k].enabled = !was;
-        if (!was) {
-            n[k].from = TODAY;
-            if (n[o].enabled) { n[o].enabled = false; toast.info(`${TAX[o][0]} switched off. A business is on VAT or TOT, not both.`); }
-        }
-        setDraft(n);
-    };
+    const toggle = (k) => setDraft((d) => {
+        const n = clone(d);
+        n[k].enabled = !n[k].enabled;
+        if (n[k].enabled) n[k].from = TODAY;
+        return n;
+    });
     const doSave = async () => {
         setSaving(true);
         try {
@@ -143,11 +142,15 @@ export default function TaxPage({ branch }) {
         if (error) return <div className="bad px-5 py-3 text-sm">{error}</div>;
         if (!data || !draft) return <div className="flex justify-center py-24"><Loader2 className="animate-spin" /></div>;
 
-        const sums = { vat: [0, 0], tot: [0, 0] };
+        const sums = { vat: [0, 0], tot: [0, 0], inc: [0, 0] };
+        let profit = 0;
         view.months.slice(0, period).forEach((m) => {
             sums.vat[0] += m.vat; sums.vat[1] += m.vatT;
             sums.tot[0] += m.tot; sums.tot[1] += m.totT;
+            profit += m.profit || 0;
         });
+        const incTax = Math.round((Math.max(0, profit) * (Number(draft.inc.rate) || 0)) / 100); // losses offset gains across the period
+        sums.inc = draft.inc.enabled ? [incTax, 0] : [0, incTax];
         const r = view.rolling, thr = Number(draft.vatThreshold) || 1, p = r.vt / thr;
         const nowKey = TODAY.slice(0, 7);
 
@@ -224,7 +227,7 @@ export default function TaxPage({ branch }) {
                         </div>
                     </div>
                     <div className="grid gap-5 lg:grid-cols-4">
-                        <div className="lg:col-span-3 grid gap-5 sm:grid-cols-2">
+                        <div className="lg:col-span-3 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                             {Object.keys(TAX).map((k) => {
                                 const [o, t] = sums[k], all = o + t;
                                 return (
@@ -258,15 +261,16 @@ export default function TaxPage({ branch }) {
                     <div className="card overflow-hidden mt-5">
                         <div className="px-5 py-3 text-xs text-ink-3 font-semibold tint">Latest month first · tap a month for daily totals &amp; every invoice</div>
                         <div className="overflow-auto" style={{ maxHeight: 'calc(12*3.6rem + 3rem)' }}>
-                            <table className="w-full text-sm min-w-[760px]">
+                            <table className="w-full text-sm min-w-[920px]">
                                 <thead className="sticky top-0 tint text-xs font-extrabold uppercase tracking-wider text-brand-900">
                                     <tr>
                                         <th className="px-5 py-3 text-left">Month</th><th className="px-3 text-right">Receipts</th><th className="px-3 text-right">Gross sales</th>
-                                        <th className="px-3 text-right">VAT</th><th className="px-3 text-right">Input VAT</th><th className="px-3 text-right">TOT</th><th className="w-8" />
+                                        <th className="px-3 text-right">VAT</th><th className="px-3 text-right">Input VAT</th><th className="px-3 text-right">TOT</th>
+                                        <th className="px-3 text-right">Net profit</th><th className="px-3 text-right">Income Tax</th><th className="w-8" />
                                     </tr>
                                 </thead>
                                 <tbody className="dv">
-                                    {view.months.length === 0 && <tr><td colSpan={7} className="px-5 py-8 text-center text-ink-3">No sales yet.</td></tr>}
+                                    {view.months.length === 0 && <tr><td colSpan={9} className="px-5 py-8 text-center text-ink-3">No sales yet.</td></tr>}
                                     {view.months.map((m) => (
                                         <tr key={m.month} className="cursor-pointer hover:opacity-80" tabIndex={0} role="link"
                                             onClick={() => setMonth(m.month)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMonth(m.month); } }}>
@@ -276,6 +280,8 @@ export default function TaxPage({ branch }) {
                                             <Cell o={m.vat} t={m.vatT} />
                                             <td className="px-3 text-right num">{fmt(m.input.allowable)}</td>
                                             <Cell o={m.tot} t={m.totT} />
+                                            <td className="px-3 text-right num" title={`Net sales ${fmt(m.net)} − costs ${fmt(m.expenses?.total)} (goods ${fmt(m.expenses?.cogs)}, salaries ${fmt(m.expenses?.salaries)}, petty ${fmt(m.expenses?.petty)}, write-offs ${fmt(m.expenses?.writeOff)}, other ${fmt(m.expenses?.other)})`}>{fmt(m.profit)}</td>
+                                            <Cell o={m.inc} t={m.incT} />
                                             <td className="pr-3 text-ink-3"><ChevronRight size={14} /></td>
                                         </tr>
                                     ))}
@@ -363,4 +369,4 @@ export default function TaxPage({ branch }) {
             </div>
         </div>
     );
-                }
+        }
