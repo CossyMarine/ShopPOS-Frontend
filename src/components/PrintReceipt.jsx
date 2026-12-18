@@ -1,3 +1,4 @@
+import { QRCodeSVG } from 'qrcode.react';
 import { lineQtyPrice } from '../utils/packLine';
 
 export default function PrintReceipt({ receipt }) {
@@ -19,6 +20,10 @@ export default function PrintReceipt({ receipt }) {
     const balanceOwed = receipt.status === 'credit'
         ? Math.max(0, Number(((receipt.totalDue ?? receipt.subtotal) - paidSoFar).toFixed(2)))
         : 0;
+
+    const etims = receipt.etims;
+    const etimsSent = etims?.status === 'sent';
+    const etimsPending = ['pending', 'failed', 'rejected'].includes(etims?.status);
 
     return (
         <div id="print-receipt" className="hidden print:block font-mono text-black bg-white p-4 w-72 text-sm">
@@ -99,6 +104,23 @@ export default function PrintReceipt({ receipt }) {
             {receipt.rewardPointsEarned > 0 && (
                 <p>Points Earned            {receipt.rewardPointsEarned}</p>
             )}
+
+            {/* KRA eTIMS details: shown once the sale has been submitted */}
+            {etimsSent && (
+                <div className="text-center mt-2">
+                    <p>-------------------------------------</p>
+                    <p>CU Inv No: {etims.invoiceNo}</p>
+                    {etims.cuSerial && <p>CU Serial: {etims.cuSerial}</p>}
+                    {etims.signature && <p className="break-all">Sig: {etims.signature}</p>}
+                    {etims.qrUrl && (
+                        <div className="flex justify-center mt-1">
+                            <QRCodeSVG value={etims.qrUrl} size={96} />
+                        </div>
+                    )}
+                </div>
+            )}
+            {etimsPending && <p className="text-center mt-2">Tax invoice pending</p>}
+
             <div className="text-center mt-2">
                 <p>=====================================</p>
                 <p>Thank You! Visit Again</p>
@@ -106,4 +128,4 @@ export default function PrintReceipt({ receipt }) {
             </div>
         </div>
     );
-}
+            }
