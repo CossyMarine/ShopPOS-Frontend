@@ -37,7 +37,7 @@
     "socket.io-client": "^4.8.1",
     "xlsx": "^0.18.5",
     "yup": "^1.7.0",
-    "qrcode.react": "^4.2.0"
+    "qrcode.react": "^4.2.0",
     "zxcvbn": "^4.4.2"
   },
   "devDependencies": {
