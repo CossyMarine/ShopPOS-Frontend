@@ -24,3 +24,7 @@ export async function downloadExport(branch, month, level) {
 export const getEtims = (branch) => API.get('/etims/status', { params: p(branch) }).then((r) => r.data);
 export const retryEtims = (id, kind) => API.post(`/etims/retry/${id}`, { kind }).then((r) => r.data);
 export const runEtims = () => API.post('/etims/run').then((r) => r.data);
+export const listExpenses = (branch, month) => API.get('/tax/expenses', { params: p(branch, { month }) }).then((r) => r.data);
+export const saveExpense = ({ id, ...body }, branch) =>
+    (id ? API.put(`/tax/expenses/${id}`, body) : API.post('/tax/expenses', { ...body, ...(branch ? { branch } : {}) })).then((r) => r.data);
+export const deleteExpense = (id) => API.delete(`/tax/expenses/${id}`).then((r) => r.data);
