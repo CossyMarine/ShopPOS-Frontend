@@ -7,6 +7,7 @@ import { getSummary } from './api';
 import { TAX_THEMES, fmt, monthLabel } from './utils';
 import ConfigForm from './ConfigForm';
 import MonthDetail from './MonthDetail';
+import EtimsStatus from './EtimsStatus';
 import './tax.css';
 
 const Tile = ({ label, value, sub }) => (
@@ -104,6 +105,8 @@ export default function TaxPage({ branch }) {
                                 <div className="tp-bar"><i style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} /></div>
                             </div>
                         )}
+
+                        <EtimsStatus branch={branch} />
 
                         {cur ? (
                             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
