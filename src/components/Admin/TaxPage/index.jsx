@@ -8,6 +8,7 @@ import { fmt, monthLabel, todayKE, PIN_RE, clone } from './utils';
 import { ThemeSwitch } from './parts';
 import EtimsStatus from './EtimsStatus';
 import MonthDetail from './MonthDetail';
+import Expenses from './Expenses';
 import './tax.css';
 
 const TAX = {
@@ -91,6 +92,9 @@ export default function TaxPage({ branch }) {
         }
     }, [branch]);
     useEffect(() => { load(); }, [load]);
+
+    // Refresh the numbers without discarding unsaved tax toggles
+    const refreshData = useCallback(() => getSummary(branch).then(setData).catch(() => {}), [branch]);
 
     const changes = useMemo(() => (saved && draft ? diff(saved, draft) : []), [saved, draft]);
     const changed = changes.length > 0;
@@ -296,6 +300,8 @@ export default function TaxPage({ branch }) {
                     </div>
                 </section>
 
+                <Expenses branch={branch} onChange={refreshData} />
+
                 <section className="mt-9">
                     <h2 className="fd text-xl font-extrabold mb-3"><History size={20} className="inline text-brand-500 mr-2 -mt-1" />Audit Log</h2>
                     <ol className="space-y-3">
@@ -369,4 +375,4 @@ export default function TaxPage({ branch }) {
             </div>
         </div>
     );
-        }
+}
